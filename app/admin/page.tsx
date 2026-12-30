@@ -124,7 +124,7 @@ export default function AdminPage() {
     resumen: "",
     contenido: "",
     imagen_url: "",
-    fecha: new Date().toISOString().split("T")[0],
+    fecha: "",
   });
   const [nuevaFoto, setNuevaFoto] = useState({
     titulo: "",
@@ -133,6 +133,11 @@ export default function AdminPage() {
   });
 
   useEffect(() => {
+    setNuevaNoticia((prev) => ({
+      ...prev,
+      fecha: prev.fecha || new Date().toISOString().split("T")[0],
+    }));
+
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setCargandoSesion(false);
@@ -157,10 +162,19 @@ export default function AdminPage() {
         .limit(1)
         .maybeSingle(),
       supabase.from("contenido_sitio").select("*"),
-      supabase.from("hero_slides").select("*").order("orden", { ascending: true }),
+      supabase
+        .from("hero_slides")
+        .select("*")
+        .order("orden", { ascending: true }),
       supabase.from("niveles").select("*").order("orden", { ascending: true }),
-      supabase.from("servicios").select("*").order("orden", { ascending: true }),
-      supabase.from("noticias").select("*").order("fecha", { ascending: false }),
+      supabase
+        .from("servicios")
+        .select("*")
+        .order("orden", { ascending: true }),
+      supabase
+        .from("noticias")
+        .select("*")
+        .order("fecha", { ascending: false }),
       supabase.from("galeria").select("*").order("orden", { ascending: true }),
     ]);
 
@@ -458,7 +472,9 @@ export default function AdminPage() {
             >
               <option value="comunicado">Comunicado Urgente (Rojo)</option>
               <option value="noticia">Noticia Destacada (Dorado)</option>
-              <option value="informacion">Información Institucional (Verde)</option>
+              <option value="informacion">
+                Información Institucional (Verde)
+              </option>
             </select>
             <input
               type="text"
