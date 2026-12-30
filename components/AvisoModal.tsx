@@ -3,30 +3,20 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Megaphone, Newspaper, Info, ExternalLink } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 export type TipoAviso = "comunicado" | "noticia" | "informacion";
 
 export interface AvisoData {
+  id?: string;
   activo: boolean;
   tipo: TipoAviso;
   titulo: string;
   mensaje: string;
-  imagenUrl?: string;
-  enlaceUrl?: string;
-  enlaceTexto?: string;
+  imagen_url?: string | null;
+  enlace_url?: string | null;
+  enlace_texto?: string | null;
 }
-
-// Datos de prueba (luego vendrán de Supabase / panel /admin)
-const AVISO_PRUEBA: AvisoData = {
-  activo: true,
-  tipo: "noticia", // Cambia a "comunicado" o "informacion" para probar el estilo
-  titulo: "Proceso de Admisión y Matrícula 2027",
-  mensaje:
-    "Informamos a los padres de familia y a la comunidad arequipeña que ya se encuentran disponibles los cronogramas y requisitos para el próximo año escolar en nuestros niveles de Inicial, Primaria y Secundaria.",
-  imagenUrl: "/images/nosotros-campus.jpg",
-  enlaceUrl: "#contacto",
-  enlaceTexto: "Solicitar información",
-};
 
 const ESTILOS_POR_TIPO: Record<
   TipoAviso,
@@ -49,28 +39,38 @@ const ESTILOS_POR_TIPO: Record<
   },
 };
 
-export default function AvisoModal({ aviso = AVISO_PRUEBA }: { aviso?: AvisoData }) {
+export default function AvisoModal() {
+  const [aviso, setAviso] = useState<AvisoData | null>(null);
   const [abierto, setAbierto] = useState(false);
 
   useEffect(() => {
-    if (!aviso.activo) return;
-    // Pequeño retraso para que la página cargue primero
-    const timer = setTimeout(() => {
-      setAbierto(true);
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [aviso.activo]);
+    async function cargarAviso() {
+      const { data, error } = await supabase
+        .from("avisos")
+        .select("*")
+        .eq("activo", true)
+        .order("actualizado_en", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-  if (!aviso.activo) return null;
+      if (!error && data) {
+        setAviso(data as AvisoData);
+        setTimeout(() => setAbierto(true), 600);
+      }
+    }
 
-  const config = ESTILOS_POR_TIPO[aviso.tipo];
+    cargarAviso();
+  }, []);
+
+  if (!aviso || !aviso.activo) return null;
+
+  const config = ESTILOS_POR_TIPO[aviso.tipo] ?? ESTILOS_POR_TIPO.informacion;
   const Icono = config.icono;
 
   return (
     <AnimatePresence>
       {abierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Fondo oscuro */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -79,7 +79,6 @@ export default function AvisoModal({ aviso = AVISO_PRUEBA }: { aviso?: AvisoData
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
           />
 
-          {/* Tarjeta del modal */}
           <motion.div
             initial={{ opacity: 0, scale: 0.92, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -87,7 +86,6 @@ export default function AvisoModal({ aviso = AVISO_PRUEBA }: { aviso?: AvisoData
             transition={{ duration: 0.25 }}
             className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-circa-green/15"
           >
-            {/* Botón cerrar */}
             <button
               onClick={() => setAbierto(false)}
               aria-label="Cerrar ventana"
@@ -96,11 +94,10 @@ export default function AvisoModal({ aviso = AVISO_PRUEBA }: { aviso?: AvisoData
               <X className="w-5 h-5" />
             </button>
 
-            {/* Imagen opcional */}
-            {aviso.imagenUrl && (
+            {aviso.imagen_url && (
               <div className="relative h-52 w-full bg-circa-surface">
                 <img
-                  src={aviso.imagenUrl}
+                  src={aviso.imagen_url}
                   alt={aviso.titulo}
                   className="h-full w-full object-cover"
                 />
@@ -108,7 +105,6 @@ export default function AvisoModal({ aviso = AVISO_PRUEBA }: { aviso?: AvisoData
               </div>
             )}
 
-            {/* Contenido */}
             <div className="p-6 space-y-4">
               <div className="flex items-center gap-2">
                 <span
@@ -123,11 +119,10 @@ export default function AvisoModal({ aviso = AVISO_PRUEBA }: { aviso?: AvisoData
                 {aviso.titulo}
               </h3>
 
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed whitespace-pre-line">
                 {aviso.mensaje}
               </p>
 
-              {/* Botones de acción */}
               <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                 <button
                   onClick={() => setAbierto(false)}
@@ -136,13 +131,13 @@ export default function AvisoModal({ aviso = AVISO_PRUEBA }: { aviso?: AvisoData
                   Cerrar
                 </button>
 
-                {aviso.enlaceUrl && (
+                {aviso.enlace_url && (
                   <a
-                    href={aviso.enlaceUrl}
+                    href={aviso.enlace_url}
                     onClick={() => setAbierto(false)}
                     className="inline-flex items-center gap-2 rounded-xl bg-circa-green px-5 py-2.5 text-sm font-bold text-white hover:bg-circa-green-dark transition-colors shadow-sm"
                   >
-                    {aviso.enlaceTexto || "Ver más"}
+                    {aviso.enlace_texto || "Ver más"}
                     <ExternalLink className="w-4 h-4" />
                   </a>
                 )}
